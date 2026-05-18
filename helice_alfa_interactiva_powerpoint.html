@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hélice alfa 3D interactiva</title>
+<style>
+  :root{
+    --bg:#f7f7fb;
+    --panel:#ffffff;
+    --border:#d9d9e8;
+    --text:#202033;
+    --muted:#5f6072;
+    --purple:#534AB7;
+    --purple2:#B9B3F0;
+    --green:#0F6E56;
+    --green2:#5DCAA5;
+    --gray:#8b8b95;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family: Arial, Helvetica, sans-serif;
+    background:var(--bg);
+    color:var(--text);
+  }
+  .wrap{
+    width:100%;
+    max-width:980px;
+    margin:0 auto;
+    padding:22px;
+  }
+  .title{
+    font-size:28px;
+    font-weight:700;
+    margin:0 0 6px;
+  }
+  .subtitle{
+    font-size:15px;
+    color:var(--muted);
+    margin:0 0 16px;
+  }
+  .legend{
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+    margin-bottom:14px;
+  }
+  .pill{
+    border-radius:999px;
+    padding:7px 13px;
+    font-size:14px;
+    border:1px solid var(--border);
+    background:var(--panel);
+  }
+  .purple{color:#3C3489;background:#EEEDFE}
+  .green{color:#085041;background:#E1F5EE}
+  .stage{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:18px;
+    padding:14px;
+    box-shadow:0 10px 25px rgba(40,40,80,.08);
+  }
+  canvas{
+    width:100%;
+    height:auto;
+    display:block;
+    border-radius:14px;
+    background:linear-gradient(180deg,#ffffff,#f1f1fb);
+    border:1px solid #ececf5;
+  }
+  .controls{
+    margin-top:14px;
+    display:grid;
+    grid-template-columns: 130px 1fr 58px;
+    gap:12px;
+    align-items:center;
+  }
+  label{
+    font-size:14px;
+    color:var(--muted);
+  }
+  input[type="range"]{width:100%}
+  .value{
+    font-size:14px;
+    font-weight:700;
+    text-align:right;
+  }
+  .info{
+    margin-top:14px;
+    background:#fbfbff;
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:14px 16px;
+    color:var(--muted);
+    font-size:15px;
+    line-height:1.45;
+    min-height:60px;
+  }
+  .note{
+    margin-top:10px;
+    font-size:12px;
+    color:#77798a;
+  }
+  @media (max-width:640px){
+    .title{font-size:22px}
+    .controls{grid-template-columns:1fr; gap:6px}
+    .value{text-align:left}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="title">Hélice alfa 3D interactiva</h1>
+  <p class="subtitle">Modelo didáctico: 20 aminoácidos y enlaces de hidrógeno entre posiciones separadas por 4 residuos.</p>
+
+  <div class="legend">
+    <div class="pill purple">● Aminoácido</div>
+    <div class="pill green">● Enlace de hidrógeno i → i + 4</div>
+  </div>
+
+  <div class="stage">
+    <canvas id="helixCanvas" width="900" height="560"></canvas>
+
+    <div class="controls">
+      <label for="rotSlider">Rotación</label>
+      <input type="range" min="0" max="360" value="30" id="rotSlider" step="1">
+      <div class="value" id="rotOut">30°</div>
+    </div>
+
+    <div class="controls">
+      <label for="aaSlider">Aminoácido</label>
+      <input type="range" min="1" max="20" value="1" id="aaSlider" step="1">
+      <div class="value" id="aaOut">1</div>
+    </div>
+
+    <div id="infoBox" class="info"></div>
+  </div>
+
+  <div class="note">Uso sugerido en PowerPoint: abrir como página web con un complemento tipo Web Viewer o grabarlo como video si necesitas compatibilidad total.</div>
+</div>
+
+<script>
+const aminoacidos = [
+  "Ala — Alanina","Arg — Arginina","Asn — Asparagina","Asp — Aspartato",
+  "Cys — Cisteína","Glu — Glutamato","Gln — Glutamina","Gly — Glicina",
+  "His — Histidina","Ile — Isoleucina","Leu — Leucina","Lys — Lisina",
+  "Met — Metionina","Phe — Fenilalanina","Pro — Prolina","Ser — Serina",
+  "Thr — Treonina","Trp — Triptófano","Tyr — Tirosina","Val — Valina"
+];
+
+const canvas = document.getElementById("helixCanvas");
+const ctx = canvas.getContext("2d");
+const rotSlider = document.getElementById("rotSlider");
+const aaSlider = document.getElementById("aaSlider");
+const rotOut = document.getElementById("rotOut");
+const aaOut = document.getElementById("aaOut");
+const infoBox = document.getElementById("infoBox");
+
+const N = 20;
+const rise = 22;
+const radius = 130;
+const angleStep = (100 / 180) * Math.PI;
+
+function getPoints(rotDeg) {
+  const rotRad = (rotDeg / 180) * Math.PI;
+  return Array.from({length: N}, (_, i) => {
+    const angle = i * angleStep + rotRad;
+    const x = 450 + radius * Math.cos(angle);
+    const y = 70 + i * rise + radius * 0.25 * Math.sin(angle);
+    const z = Math.sin(angle);
+    return {x, y, z, i};
+  }).sort((a,b)=>a.z-b.z);
+}
+
+function getRawPoints(rotDeg) {
+  const rotRad = (rotDeg / 180) * Math.PI;
+  return Array.from({length: N}, (_, i) => {
+    const angle = i * angleStep + rotRad;
+    const x = 450 + radius * Math.cos(angle);
+    const y = 70 + i * rise + radius * 0.25 * Math.sin(angle);
+    const z = Math.sin(angle);
+    return {x, y, z, i};
+  });
+}
+
+function draw(rotDeg, selected) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const pts = getRawPoints(rotDeg);
+
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < N; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.strokeStyle = "#9b9aa5";
+  ctx.lineWidth = 5;
+  ctx.stroke();
+
+  for (let i = 0; i < N - 4; i++) {
+    const a = pts[i];
+    const b = pts[i + 4];
+    ctx.beginPath();
+    ctx.setLineDash([8, 8]);
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = "#5DCAA5";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  const sorted = [...pts].sort((a,b)=>a.z-b.z);
+  for (const p of sorted) {
+    const i = p.i;
+    const isSelected = i === selected - 1;
+    const isPaired = i === selected - 1 + 4 || i === selected - 1 - 4;
+    const r = isSelected ? 24 : 18;
+    const shade = p.z > 0 ? "#AFA9EC" : "#D6D2F7";
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0,0,0,0.10)";
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = isSelected ? "#534AB7" : isPaired ? "#0F6E56" : shade;
+    ctx.fill();
+    ctx.strokeStyle = isSelected ? "#2f286e" : "#777782";
+    ctx.lineWidth = isSelected ? 4 : 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = isSelected || isPaired ? "#ffffff" : "#3C3489";
+    ctx.font = isSelected ? "700 15px Arial" : "700 13px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(i + 1, p.x, p.y);
+  }
+
+  ctx.restore();
+}
+
+function updateInfo(selected) {
+  const aa = aminoacidos[selected - 1];
+  const partnerForward = selected + 4;
+  const partnerBack = selected - 4;
+  let msg = `Aminoácido ${selected}: ${aa}. `;
+  let links = [];
+  if (partnerForward <= N) links.push(`${partnerForward}: ${aminoacidos[partnerForward - 1]}`);
+  if (partnerBack >= 1) links.push(`${partnerBack}: ${aminoacidos[partnerBack - 1]}`);
+  if (links.length > 0) {
+    msg += `En la hélice alfa puede formar enlace de hidrógeno con ${links.join(" y ")}. `;
+  } else {
+    msg += `En este extremo de la cadena no se muestra un enlace i → i + 4 completo. `;
+  }
+  msg += `La idea clave: están separados por 4 posiciones en la secuencia, pero quedan cercanos en el espacio por el enrollamiento.`;
+  infoBox.textContent = msg;
+}
+
+function render() {
+  const rot = parseInt(rotSlider.value, 10);
+  const selected = parseInt(aaSlider.value, 10);
+  rotOut.textContent = rot + "°";
+  aaOut.textContent = selected;
+  draw(rot, selected);
+  updateInfo(selected);
+}
+
+rotSlider.addEventListener("input", render);
+aaSlider.addEventListener("input", render);
+render();
+</script>
+</body>
+</html>
